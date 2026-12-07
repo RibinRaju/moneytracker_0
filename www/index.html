@@ -1,0 +1,146 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Money Tracker – UAE & India</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#1b2333;--mu:#6b7488;--bd:#dfe3ec;--ac:#1f3864;--g:#e2f0d9;--r:#f8d7da;--y:#fff2cc;--gt:#2e6b22;--rt:#9c0006;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1420;--card:#192031;--tx:#e8ecf5;--mu:#98a2b8;--bd:#2c3650;--ac:#7fa6e8;--g:#1d3a24;--r:#4a1f26;--y:#3d3516;--gt:#8fd48a;--rt:#ff9aa5;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1420;--card:#192031;--tx:#e8ecf5;--mu:#98a2b8;--bd:#2c3650;--ac:#7fa6e8;--g:#1d3a24;--r:#4a1f26;--y:#3d3516;--gt:#8fd48a;--rt:#ff9aa5;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 -apple-system,Segoe UI,Arial,sans-serif;padding:0 12px 80px}
+h2{margin:14px 0 6px;font-size:16px;color:var(--ac)}.c{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;margin:8px 0}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0}.top b{font-size:17px;color:var(--ac);flex:1}
+button,input,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px;min-height:38px}
+button{cursor:pointer}button.on,button.p{background:var(--ac);color:var(--bg);border-color:var(--ac)}input[type=number]{width:110px}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mu);font-weight:600}
+.ok{background:var(--g);color:var(--gt)}.bad{background:var(--r);color:var(--rt)}.warn{background:var(--y)}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.kp{display:flex;gap:8px;flex-wrap:wrap}.kp div{flex:1;min-width:120px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px}.kp small{color:var(--mu);display:block}.kp b{font-size:16px}
+.bar{height:8px;background:var(--bd);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.ch{display:flex;align-items:flex-end;gap:4px;height:90px}.ch span{flex:1;display:flex;gap:1px;align-items:flex-end;height:100%}.ch i{flex:1;display:block;min-height:1px}.ch .a{background:var(--gt)}.ch .b{background:var(--rt)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}nav button{flex:1;border:0;font-size:12px;padding:8px 2px}nav button.on{background:none;color:var(--ac);font-weight:700}
+textarea{width:100%;height:90px;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px}
+</style></head><body><div id="app"></div><script>
+const K='fin_v1',MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],TYPES=['Income','Expense','Investment','Transfer'],
+IT=['Mutual Funds / SIP','Stocks / ETFs','Gold','Fixed / Recurring Deposits','Chit / Kuri','Crypto','Real Estate','Govt schemes','Other'],
+PM=['Cash','Debit Card','Bank Transfer','UPI','Apple / Google Pay','Cheque','Other'];
+const cat0=u=>[['Salary','Income'],['Other income','Income'],['Groceries','Expense'],['Food & dining','Expense'],['Rent','Expense'],['Transport','Expense'],['Utilities','Expense'],['Shopping','Expense'],['Health','Expense'],['Entertainment','Expense'],['EMI','Expense'],['Investments','Investment'],['SIP','Investment'],['Money sent','Transfer']].concat(u?[['Credit card payment','Expense']]:[]);
+let S,C='UAE',T='sum',M=new Date().getMonth();
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+S=S||{set:{nt:1,y:new Date().getFullYear(),al:30,carry:1,ccx:1,open:{UAE:0,India:0},cc:{lim:0,open:0,warn:80}},cats:{UAE:cat0(1),India:cat0(0)},tx:[],bud:{UAE:{},India:{}},emi:[],inv:[]};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}notif()};
+const f2=n=>(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),cur=()=>C=='UAE'?'AED':'INR',
+esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'),
+ty=(c,n)=>(S.cats[c].find(x=>x[0]==n)||[0,'?'])[1],txs=()=>S.tx.filter(t=>t.c==C),
+inM=(t,m)=>+t.d.slice(0,4)==S.set.y&&+t.d.slice(5,7)-1==m,sum=(a,fn)=>a.reduce((s,t)=>s+(fn?fn(t):t.amt),0),
+today=()=>new Date().toISOString().slice(0,10),$=id=>document.getElementById(id),
+opts=(a,sel)=>a.map(x=>`<option${x==sel?' selected':''}>${esc(x)}</option>`).join('');
+function mrow(m,open){const a=txs().filter(t=>inM(t,m)),by=k=>sum(a.filter(t=>ty(C,t.cat)==k&&!(k=='Expense'&&!S.set.ccx&&t.cat=='Credit card payment')));
+ const inc=by('Income'),ex=by('Expense'),iv=by('Investment'),tr=by('Transfer');return{inc,ex,iv,tr,open,close:open+inc-ex-iv-tr}}
+function months(){let r=[];for(let m=0;m<12;m++)r.push(mrow(m,m==0?+S.set.open[C]:(S.set.carry?r[m-1].close:0)));return r}
+const paid=e=>S.tx.filter(t=>t.emi==e.id).length,
+nextDue=e=>{const s=new Date(e.start+'T00:00');return new Date(s.getFullYear(),s.getMonth()+paid(e),e.day||s.getDate())},
+iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const setv=(p,v)=>{const k=p.split('.');let o=S;k.slice(0,-1).forEach(x=>o=o[x]);v=(v!==''&&!isNaN(v))?+v:v;o[k.pop()]=v;save();R()};
+const go=(t)=>{T=t;R()},sc=c=>{C=c;if(T=='cc'&&c!='UAE')T='sum';R()};
+
+function vSum(){const Rw=months(),t=Rw.reduce((a,x)=>({inc:a.inc+x.inc,ex:a.ex+x.ex,iv:a.iv+x.iv,tr:a.tr+x.tr}),{inc:0,ex:0,iv:0,tr:0});
+ const pc=x=>x.inc>0?x.ex/x.inc*100:(x.ex>0?null:''),row=(l,x,tot)=>{const p=pc(x),cl=p===''?'':(p===null||p>S.set.al?'bad':'ok');
+ return `<tr><td>${l}</td><td>${f2(x.open)}</td><td>${f2(x.inc)}</td><td>${f2(x.ex)}</td><td>${f2(x.iv)}</td><td>${f2(x.tr)}</td><td><b>${f2(x.close)}</b></td><td class="${cl}">${p===''?'':p===null?'n/a':Math.round(p)+'%'}</td></tr>`};
+ const mx=Math.max(1,...Rw.map(x=>Math.max(x.inc,x.ex)));
+ return `<h2>${S.set.y} month by month (${cur()})</h2><div class="c w"><table><tr><th>Month</th><th>From last month</th><th>Income</th><th>Expenses</th><th>Invested</th><th>Sent</th><th>Closing</th><th>Exp %</th></tr>
+ ${Rw.map((x,i)=>row(MN[i],x)).join('')}${row('TOTAL',{...t,open:Rw[0].open,close:Rw[11].close})}</table></div>
+ <div class="c"><div class="ch">${Rw.map(x=>`<span title="Income vs expenses"><i class="a" style="height:${x.inc/mx*100}%"></i><i class="b" style="height:${x.ex/mx*100}%"></i></span>`).join('')}</div><small>Green = income, red = expenses, Jan to Dec</small></div>`}
+
+function lk(){const c=$('cat').value,el=$('lk');let o='';if(ty(C,c)=='Investment')o='<option value="">Link to investment (optional)</option>'+S.inv.filter(h=>h.c==C).map(h=>`<option value="i${h.id}">${esc(h.name)}</option>`).join('');
+ else if(c=='EMI')o='<option value="">Link to EMI</option>'+S.emi.filter(e=>e.c==C).map(e=>`<option value="e${e.id}">${esc(e.name)}</option>`).join('');el.innerHTML=o;el.style.display=o?'':'none'}
+function addTx(){const amt=+$('am').value,cat=$('cat').value,d=$('d').value;if(!(amt>0)||!d||!cat){alert&&0;$('msg').textContent='Enter date, category and an amount above 0.';return}
+ const l=$('lk').value,t={id:Date.now(),c:C,d,cat,desc:$('ds').value,pm:$('pm').value,amt};if(l[0]=='i')t.inv=+l.slice(1);if(l[0]=='e')t.emi=+l.slice(1);S.tx.push(t);save();R()}
+const delTx=id=>{S.tx=S.tx.filter(t=>t.id!=id);save();R()};
+function vTx(){const pms=PM.concat(C=='UAE'?['Credit Card']:[]),l=txs().filter(t=>inM(t,M)).sort((a,b)=>b.d.localeCompare(a.d));
+ return `<h2>Add entry</h2><div class="c"><div class="row"><input type="date" id="d" value="${today()}"><select id="cat" onchange="lk()">${opts(S.cats[C].map(c=>c[0]))}</select></div>
+ <div class="row"><input id="ds" placeholder="Description"><select id="pm">${opts(pms)}</select><input type="number" id="am" placeholder="Amount ${cur()}" step="0.01"></div>
+ <div class="row"><select id="lk" style="display:none"></select><button class="p" onclick="addTx()">Add</button><span id="msg" class="bad"></span></div></div>
+ <h2>${MN[M]} ${S.set.y}: ${l.length} entries</h2><div class="c w"><table><tr><th>Date</th><th>Category</th><th>Type</th><th>Description</th><th>Method</th><th>Amount</th><th></th></tr>
+ ${l.map(t=>{const k=ty(C,t.cat);return `<tr class="${k=='Income'?'ok':k=='Investment'?'warn':''}"><td>${t.d.slice(8)}-${MN[+t.d.slice(5,7)-1]}</td><td>${esc(t.cat)}</td><td>${k}</td><td>${esc(t.desc)}</td><td>${esc(t.pm)}</td><td>${f2(t.amt)}</td><td><button onclick="delTx(${t.id})">✕</button></td></tr>`}).join('')}</table></div>`}
+
+function vBud(){const a=txs().filter(t=>inM(t,M)),B=S.bud[C];let tp=0,ta=0;
+ const line=(n,p,ac,inp)=>{const pct=p?ac/p*100:(ac?101:0);return `<tr><td>${esc(n)}</td><td>${inp}</td><td>${f2(ac)}</td><td>${f2(p-ac)}</td><td class="${pct>100?'bad':pct>=80?'warn':'ok'}">${Math.round(pct)}%</td></tr>`};
+ const rows=S.cats[C].filter(c=>c[1]=='Expense'&&c[0]!='EMI'&&c[0]!='Credit card payment').map(c=>{const p=+B[c[0]]||0,ac=sum(a.filter(t=>t.cat==c[0]));tp+=p;ta+=ac;return line(c[0],p,ac,`<input type="number" value="${p}" data-k="${esc(c[0])}" onchange="sb(this.dataset.k,this.value)">`)}).join('');
+ const em=S.emi.filter(e=>e.c==C&&e.st=='Active').reduce((s,e)=>s+e.amt,0),ea=sum(a.filter(t=>t.cat=='EMI')),inc=sum(a.filter(t=>ty(C,t.cat)=='Income')),pi=+B._inc||0,
+ PE=tp+em,AE=ta+ea,left=PE-AE,now=new Date(),dl=M==now.getMonth()?new Date(S.set.y,M+1,0).getDate()-now.getDate()+1:0;
+ return `<h2>Budget for ${MN[M]} ${S.set.y} (${cur()})</h2><div class="kp"><div><small>Planned expenses</small><b>${f2(PE)}</b></div><div><small>Actual expenses</small><b>${f2(AE)}</b></div><div><small>Left to spend</small><b>${f2(left)}</b></div>${dl?`<div><small>Safe per day</small><b>${f2(Math.max(0,left)/dl)}</b></div>`:''}</div>
+ <div class="c row">Planned income <input type="number" value="${pi}" onchange="sb('_inc',this.value)"> Actual ${f2(inc)} · Savings so far ${f2(inc-AE)}</div>
+ <div class="c w"><table><tr><th>Category</th><th>Budget / month</th><th>Actual</th><th>Remaining</th><th>Used</th></tr>${rows}${line('EMI (auto from EMI tracker)',em,ea,f2(em))}</table></div><small>Budgets apply to every month.</small>`}
+const sb=(k,v)=>{S.bud[C][k]=+v||0;save();R()};
+
+function addEmi(){const e={id:Date.now(),c:C,name:$('en').value,lender:$('el').value,amt:+$('ea').value,n:+$('et').value,start:$('es').value,day:+$('ed').value||0,st:'Active'};
+ if(!e.name||!(e.amt>0)||!(e.n>0)||!e.start){$('em').textContent='Name, EMI amount, tenure and start date are required.';return}
+ if(!S.cats[C].some(c=>c[0]=='EMI'))S.cats[C].push(['EMI','Expense']);S.emi.push(e);save();R()}
+function mark(id){const e=S.emi.find(x=>x.id==id),p=paid(e);if(p>=e.n)return;S.tx.push({id:Date.now(),c:C,d:today(),cat:'EMI',desc:e.name+' EMI '+(p+1),pm:'Bank Transfer',amt:e.amt,emi:id});if(p+1>=e.n)e.st='Closed';save();R()}
+function undo(id){const l=S.tx.filter(t=>t.emi==id).pop();if(l)S.tx=S.tx.filter(t=>t!=l);S.emi.find(x=>x.id==id).st='Active';save();R()}
+const closeE=id=>{S.emi.find(x=>x.id==id).st='Closed';save();R()},delE=id=>{S.emi=S.emi.filter(e=>e.id!=id);save();R()};
+function vEmi(){const l=S.emi.filter(e=>e.c==C),act=l.filter(e=>e.st=='Active'),inc=sum(txs().filter(t=>inM(t,M)&&ty(C,t.cat)=='Income')),cm=sum(act,e=>e.amt);
+ return `<h2>EMI tracker (${cur()})</h2><div class="kp"><div><small>Monthly EMIs</small><b>${f2(cm)}</b></div><div><small>Still to pay</small><b>${f2(sum(act,e=>e.amt*(e.n-paid(e))))}</b></div><div><small>EMI / income (${MN[M]})</small><b>${inc?Math.round(cm/inc*100)+'%':'n/a'}</b></div></div>
+ <div class="c"><div class="row"><input id="en" placeholder="Name (e.g. Car loan)"><input id="el" placeholder="Lender"></div><div class="row"><input type="number" id="ea" placeholder="EMI amount"><input type="number" id="et" placeholder="Months"><input type="date" id="es" value="${today()}"><input type="number" id="ed" placeholder="Due day" style="width:90px"></div>
+ <div class="row"><button class="p" onclick="addEmi()">Add EMI</button><span id="em" class="bad"></span></div></div>
+ ${l.map(e=>{const p=paid(e),d=nextDue(e),od=e.st=='Active'&&d<new Date(today()+'T00:00');return `<div class="c"><b>${esc(e.name)}</b> ${esc(e.lender)} · ${f2(e.amt)} × ${e.n} · ${e.st}<div class="bar"><i style="width:${p/e.n*100}%"></i></div>
+ ${p} of ${e.n} paid · ${e.n-p} left · remaining ${f2(e.amt*(e.n-p))}${e.st=='Active'?` · next due ${iso(d)}${od?' <b class="bad">OVERDUE</b>':''}`:''}
+ <div class="row">${e.st=='Active'?`<button class="p" onclick="mark(${e.id})">Mark paid</button><button onclick="closeE(${e.id})">Close early</button>`:''}<button onclick="undo(${e.id})">Undo last</button><button onclick="delE(${e.id})">Delete</button></div></div>`}).join('')}`}
+
+const invd=h=>h.open+sum(S.tx.filter(t=>t.inv==h.id));
+function addInv(){const n=$('hn').value;if(!n)return;S.inv.push({id:Date.now(),c:C,name:n,type:$('ht').value,plat:$('hp').value,open:+$('ho').value||0,cur:+$('hc').value||0});save();R()}
+const setCur=(id,v)=>{S.inv.find(h=>h.id==id).cur=+v||0;save();R()},delI=id=>{S.inv=S.inv.filter(h=>h.id!=id);save();R()};
+function vInv(){const l=S.inv.filter(h=>h.c==C),tot=sum(l,h=>h.cur||invd(h))||1;
+ return `<h2>Investments (${cur()})</h2><div class="kp"><div><small>Invested</small><b>${f2(sum(l,invd))}</b></div><div><small>Current value</small><b>${f2(sum(l,h=>h.cur||invd(h)))}</b></div></div>
+ <div class="c"><div class="row"><input id="hn" placeholder="Name"><select id="ht">${opts(IT)}</select><input id="hp" placeholder="Platform"></div><div class="row"><input type="number" id="ho" placeholder="Invested so far"><input type="number" id="hc" placeholder="Current value"><button class="p" onclick="addInv()">Add</button></div><small>Monthly contributions: add an entry with an Investment category and link it to the holding.</small></div>
+ ${IT.map(k=>{const g=l.filter(h=>h.type==k);if(!g.length)return'';const iv=sum(g,invd),cv=sum(g,h=>h.cur||invd(h));
+ return `<div class="c"><b>${k}</b> · ${Math.round(cv/tot*100)}% of portfolio<div class="bar"><i style="width:${cv/tot*100}%"></i></div><div class="w"><table><tr><th>Name</th><th>Invested</th><th>Current</th><th>Gain</th><th></th></tr>
+ ${g.map(h=>`<tr><td>${esc(h.name)}</td><td>${f2(invd(h))}</td><td><input type="number" value="${h.cur}" onchange="setCur(${h.id},this.value)"></td><td>${f2((h.cur||invd(h))-invd(h))}</td><td><button onclick="delI(${h.id})">✕</button></td></tr>`).join('')}
+ <tr><td><b>Subtotal</b></td><td>${f2(iv)}</td><td>${f2(cv)}</td><td>${f2(cv-iv)} (${iv?Math.round((cv-iv)/iv*100):0}%)</td><td></td></tr></table></div></div>`}).join('')}`}
+
+function vCc(){const c=S.set.cc,a=txs(),pu=sum(a.filter(t=>t.pm=='Credit Card')),py=sum(a.filter(t=>t.cat=='Credit card payment')),out=+c.open+pu-py,u=c.lim?out/c.lim*100:0,
+ st=!c.lim?'Set limit':out>c.lim?'OVER LIMIT':u>=c.warn?'NEAR LIMIT':'OK';let o=+c.open;
+ return `<h2>Credit card (AED)</h2><div class="c row">Limit <input type="number" value="${c.lim}" onchange="setv('set.cc.lim',this.value)"> Opening owed <input type="number" value="${c.open}" onchange="setv('set.cc.open',this.value)"> Warn at % <input type="number" value="${c.warn}" onchange="setv('set.cc.warn',this.value)"></div>
+ <div class="kp"><div><small>Purchases</small><b>${f2(pu)}</b></div><div><small>Payments</small><b>${f2(py)}</b></div><div><small>Outstanding</small><b>${f2(out)}</b></div><div><small>Available</small><b>${f2(c.lim-out)}</b></div><div class="${st=='OK'?'ok':'bad'}"><small>Status</small><b>${st}</b></div></div>
+ <div class="c w"><table><tr><th>Month</th><th>Purchases</th><th>Payments</th><th>Outstanding</th></tr>${MN.map((n,m)=>{const x=a.filter(t=>inM(t,m)),p=sum(x.filter(t=>t.pm=='Credit Card')),q=sum(x.filter(t=>t.cat=='Credit card payment'));o+=p-q;return `<tr><td>${n}</td><td>${f2(p)}</td><td>${f2(q)}</td><td>${f2(o)}</td></tr>`}).join('')}</table></div>
+ <small>Log card spending with Payment method = Credit Card, and your bill payments under the category Credit card payment.</small>`}
+
+const delC=i=>{S.cats[C].splice(i,1);save();R()},addC=()=>{const n=$('cn').value;if(n){S.cats[C].push([n,$('ctp').value]);save();R()}},
+chT=(i,v)=>{S.cats[C][i][1]=v;save();R()};
+function bk(){$('bx').value=JSON.stringify(S)}function ld(){try{S=JSON.parse($('bx').value);save();R()}catch(e){$('bm').textContent='That is not valid backup text.'}}
+function vSet(){const s=S.set;return `<h2>Settings</h2><div class="c"><div class="row">Year <input type="number" value="${s.y}" onchange="setv('set.y',this.value)"> Expense alert % <input type="number" value="${s.al}" onchange="setv('set.al',this.value)"></div>
+ <div class="row">Opening balance ${cur()} (before January) <input type="number" value="${s.open[C]}" onchange="setv('set.open.${C}',this.value)"></div>
+ <label class="row"><input type="checkbox" ${s.carry?'checked':''} onchange="setv('set.carry',this.checked?1:0)"> Carry last month’s balance forward</label>
+ ${C=='UAE'?`<label class="row"><input type="checkbox" ${s.ccx?'checked':''} onchange="setv('set.ccx',this.checked?1:0)"> Count credit card bill payments as expenses</label>`:''}</div>
+ <h2>Phone reminders</h2><div class="c"><label class="row"><input type="checkbox" ${s.nt?'checked':''} onchange="setv('set.nt',this.checked?1:0)"> Send phone notifications (EMI due, EMI overdue, overspending)</label><div class="row"><button onclick="askN()">Allow notifications</button><button onclick="testN()">Send test</button><span id="nm"></span></div><small>Android app only. Reminders are set each time you open the app or change data.</small></div>
+ <h2>${C} categories</h2><div class="c w"><table>${S.cats[C].map((c,i)=>`<tr><td>${esc(c[0])}</td><td><select onchange="chT(${i},this.value)">${opts(TYPES,c[1])}</select></td><td><button onclick="delC(${i})">✕</button></td></tr>`).join('')}</table>
+ <div class="row"><input id="cn" placeholder="New category"><select id="ctp">${opts(TYPES)}</select><button class="p" onclick="addC()">Add</button></div></div>
+ <h2>Backup</h2><div class="c"><textarea id="bx" placeholder="Press Show backup, copy the text and keep it safe. To restore, paste it here and press Load."></textarea><div class="row"><button onclick="bk()">Show backup</button><button onclick="ld()">Load from box</button><span id="bm" class="bad"></span></div><small>Data is saved in this browser only.</small></div>`}
+
+function banner(){const L=[],now=new Date(),cm=now.getFullYear()==S.set.y?now.getMonth():-1,end=new Date(now.getFullYear(),now.getMonth()+1,0);
+ S.emi.filter(e=>e.c==C&&e.st=='Active').forEach(e=>{const d=nextDue(e),n=Math.ceil((d-new Date(today()+'T00:00'))/864e5);
+  if(n<0)L.push(['bad',`EMI overdue: ${esc(e.name)} ${f2(e.amt)} was due ${iso(d)}`]);else if(d<=end)L.push(['warn',`EMI pending: ${esc(e.name)} ${f2(e.amt)} due ${iso(d)}${n==0?' (today)':' (in '+n+' days)'}`])});
+ if(cm>=0){const x=mrow(cm,0),a=txs().filter(t=>inM(t,cm)),B=S.bud[C];
+  if(x.inc>0&&x.ex/x.inc*100>S.set.al)L.push(['bad',`Expenses are ${Math.round(x.ex/x.inc*100)}% of income this month (limit ${S.set.al}%)`]);
+  else if(x.inc==0&&x.ex>0)L.push(['bad',`Expenses of ${f2(x.ex)} this month but no income recorded`]);
+  S.cats[C].filter(c=>c[1]=='Expense'&&c[0]!='EMI'&&c[0]!='Credit card payment').forEach(c=>{const b=+B[c[0]]||0,ac=sum(a.filter(t=>t.cat==c[0]));if(b&&ac>b)L.push(['bad',`Over budget: ${esc(c[0])} by ${f2(ac-b)}`]);else if(b&&ac>=b*.8)L.push(['warn',`Close to budget: ${esc(c[0])} (${Math.round(ac/b*100)}% used)`])})}
+ return L.length?`<div class="c" style="padding:0;overflow:hidden">${L.map(l=>`<div class="${l[0]}" style="padding:7px 10px;border-bottom:1px solid var(--bd)">⚠ ${l[1]}</div>`).join('')}</div>`:''}
+
+const LN=()=>window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.LocalNotifications;let ntm;
+function notif(){clearTimeout(ntm);ntm=setTimeout(doN,800)}
+async function doN(){const L=LN();if(!L||!S.set.nt)return;try{
+ const pe=await L.getPending();if(pe.notifications.length)await L.cancel({notifications:pe.notifications});
+ const now=new Date(),at=(d,h)=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,0,0),N=[];let id=1;
+ const add=(w,t,b)=>{if(w>now)N.push({id:id++,title:t,body:b,schedule:{at:w,allowWhileIdle:true}})};
+ S.emi.filter(e=>e.st=='Active').forEach(e=>{const d=nextDue(e),b=e.name+': '+f2(e.amt)+' '+(e.c=='UAE'?'AED':'INR');
+  add(at(new Date(d.getFullYear(),d.getMonth(),d.getDate()-1),9),'EMI due tomorrow',b);add(at(d,9),'EMI due today',b);
+  if(d<new Date(today()+'T00:00'))for(let k=0;k<3;k++)add(at(new Date(now.getFullYear(),now.getMonth(),now.getDate()+k),9),'EMI overdue',b)});
+ const C0=C;if(now.getFullYear()==S.set.y)['UAE','India'].forEach(c=>{C=c;const m=now.getMonth(),x=mrow(m,0),a=txs().filter(t=>inM(t,m)),w=[];
+  if(x.inc>0&&x.ex/x.inc*100>S.set.al)w.push('Expenses are '+Math.round(x.ex/x.inc*100)+'% of income');else if(!x.inc&&x.ex>0)w.push('Expenses but no income recorded');
+  S.cats[c].filter(k=>k[1]=='Expense'&&k[0]!='EMI'&&k[0]!='Credit card payment').forEach(k=>{const b=+S.bud[c][k[0]]||0;if(b&&sum(a.filter(t=>t.cat==k[0]))>b)w.push('Over budget: '+k[0])});
+  if(w.length){let t=at(now,20);if(t<=now)t=at(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1),20);add(t,'Spending alert ('+c+')',w.join(', '))}});C=C0;
+ if(N.length)await L.schedule({notifications:N})}catch(e){}}
+async function askN(){const L=LN();if(!L){$('nm').textContent='Only works in the Android app.';return}try{const r=await L.requestPermissions();$('nm').textContent=r.display=='granted'?'Allowed ✓':'Not allowed – turn on in phone Settings';notif()}catch(e){$('nm').textContent='Could not ask for permission.'}}
+async function testN(){const L=LN();if(!L){$('nm').textContent='Only works in the Android app.';return}try{await L.schedule({notifications:[{id:9999,title:'Money Tracker',body:'Test reminder works ✓',schedule:{at:new Date(Date.now()+5000)}}]});$('nm').textContent='Test coming in 5 seconds…'}catch(e){$('nm').textContent='Test failed – allow notifications first.'}}
+function R(){const tabs=[['sum','Summary'],['tx','Entries'],['bud','Budget'],['emi','EMI'],['inv','Invest']].concat(C=='UAE'?[['cc','Card']]:[],[['set','Settings']]),
+ V={sum:vSum,tx:vTx,bud:vBud,emi:vEmi,inv:vInv,cc:vCc,set:vSet};
+ $('app').innerHTML=`<div class="top"><b>💰 Money Tracker</b><button class="${C=='UAE'?'on':''}" onclick="sc('UAE')">UAE</button><button class="${C=='India'?'on':''}" onclick="sc('India')">India</button><select onchange="M=+this.value;R()">${MN.map((n,i)=>`<option value="${i}"${i==M?' selected':''}>${n}</option>`).join('')}</select></div>${banner()}${V[T]()}
+ <nav>${tabs.map(t=>`<button class="${T==t[0]?'on':''}" onclick="go('${t[0]}')">${t[1]}</button>`).join('')}</nav>`;if(T=='tx')lk()}
+R();notif();
+</script></body></html>
